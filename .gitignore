@@ -1,0 +1,11 @@
+langchain_docs.md
+myagent.exe
+test.py
+.idea
+__pycache__
+build/
+tools/__pycache__
+storage/__pycache__
+safety/__pycache__
+config/__pycache__
+agent/__pycache__

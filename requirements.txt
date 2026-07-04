@@ -1,0 +1,12 @@
+langchain>=0.3.0
+langchain-openai>=0.3.0
+typer>=0.15.0
+rich>=13.0.0
+pydantic>=2.0.0
+aiofiles>=24.0.0
+httpx>=0.28.0
+tavily-python>=0.5.0
+trafilatura>=2.0.0
+python>=3.13
+
+langgraph
