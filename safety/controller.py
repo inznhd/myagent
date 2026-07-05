@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Optional
+from typing import Callable, Optional
 
 from safety.levels import (
     SafetyLevel,
@@ -37,8 +37,10 @@ class SafetyController:
     blacklist: list[BlacklistEntry] = field(default_factory=list)
 
     # Injected callbacks — set by REPL/main layer
-    confirm_callback: Optional[callable] = None
-    choice_callback: Optional[callable] = None
+    confirm_callback: Optional[Callable[[str, dict], bool]] = None
+    choice_callback: Optional[Callable[[str, list[tuple[str, str]]], str]] = None
+    # 变更后自动持久化回调 — 由 main.py 注入，将内存状态同步回配置文件
+    persist_callback: Optional[Callable[[], None]] = None
 
     # ── Mode ──
 
@@ -46,16 +48,23 @@ class SafetyController:
         if isinstance(mode, str):
             mode = safety_mode_from_str(mode)
         self.mode = mode
+        if self.persist_callback:
+            self.persist_callback()
 
     # ── Whitelist ──
 
     def whitelist_add(self, tool: str, pattern: str):
         self.whitelist.append(WhitelistEntry(tool=tool, pattern=pattern))
+        if self.persist_callback:
+            self.persist_callback()
 
     def whitelist_remove(self, tool: str, pattern: str) -> bool:
         before = len(self.whitelist)
         self.whitelist = [e for e in self.whitelist if not (e.tool == tool and e.pattern == pattern)]
-        return len(self.whitelist) < before
+        result = len(self.whitelist) < before
+        if self.persist_callback:
+            self.persist_callback()
+        return result
 
     def whitelist_list(self) -> list[dict]:
         return [{"tool": e.tool, "pattern": e.pattern} for e in self.whitelist]
@@ -64,11 +73,16 @@ class SafetyController:
 
     def blacklist_add(self, tool: str, pattern: str):
         self.blacklist.append(BlacklistEntry(tool=tool, pattern=pattern))
+        if self.persist_callback:
+            self.persist_callback()
 
     def blacklist_remove(self, tool: str, pattern: str) -> bool:
         before = len(self.blacklist)
         self.blacklist = [e for e in self.blacklist if not (e.tool == tool and e.pattern == pattern)]
-        return len(self.blacklist) < before
+        result = len(self.blacklist) < before
+        if self.persist_callback:
+            self.persist_callback()
+        return result
 
     def blacklist_list(self) -> list[dict]:
         return [{"tool": e.tool, "pattern": e.pattern} for e in self.blacklist]

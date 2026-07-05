@@ -5,6 +5,7 @@ import inspect
 import os
 from typing import Any, AsyncIterator, Callable, Optional
 
+import typer
 from langchain.agents import create_agent
 from langchain.chat_models import init_chat_model
 from langchain_core.messages import AIMessage, ToolMessage
@@ -81,12 +82,19 @@ class AgentEngine:
             "reasoning": 0,       # 累计推理 token
         }
 
+        if config.model.name_of_env_apikey:
+            api_key = os.environ.get(config.model.name_of_env_apikey)
+        elif config.model.api_key_value and isinstance(config.model.api_key_value, str):
+            api_key = config.model.api_key_value
+        else:
+            typer.echo("[WARNING] No API key provided for model;please provide name_of_env_apikey or api_key_value in config.json")
+            exit(0)
         # Init LLM via LangChain 1.0+ model API
         self.model = init_chat_model(
             model=config.model.name,
             model_provider="openai",
             base_url=config.model.base_url,
-            api_key=os.environ["DEEPSEEK_API_KEY"],
+            api_key=api_key,
             temperature=config.model.temperature,
             max_tokens=config.model.max_tokens,
             streaming=config.model.streaming,
@@ -97,7 +105,7 @@ class AgentEngine:
             model=config.model.name,
             model_provider="openai",
             base_url=config.model.base_url,
-            api_key=os.environ["DEEPSEEK_API_KEY"],
+            api_key=api_key,
             temperature=0.3,
             max_tokens=2048,
             streaming=False,
@@ -627,7 +635,8 @@ Respond ONLY with the extracted context. Do not include any additional informati
     # ── Session management ──
 
     async def save_session(self):
-        self.current_session_id = await self.session_store.save(self.messages)
+        if len(self.messages) > 1:
+            self.current_session_id = await self.session_store.save(self.messages)
 
     async def load_session(self, session_id: str):
         self.messages = await self.session_store.load(session_id)

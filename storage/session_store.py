@@ -55,7 +55,7 @@ class SessionStore:
             summary = self._extract_summary(messages)
         now = datetime.now()
         timestamp = now.strftime("%Y-%m-%d_%H%M%S")
-        session_id = f"{timestamp}_{summary}"
+        session_id = f"{timestamp}"
 
         data = {
             "session_id": session_id,

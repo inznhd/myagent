@@ -180,7 +180,7 @@ def glob_files(pattern: str, path: str = ".") -> list[str]:
     return sorted(str(m) for m in matches if m.is_file())
 
 
-def grep_files(pattern: str, path: str = ".", glob: str = "*", context: int = 0) -> str:
+def grep_files(pattern: str, search_dir: str = ".", glob: str = "*", context: int = 0) -> str:
     """Search file contents with a regex pattern. Returns file:line:match format.
 
     Workflow: grep_files() to locate → read_file(offset=N, limit=M)
@@ -188,15 +188,15 @@ def grep_files(pattern: str, path: str = ".", glob: str = "*", context: int = 0)
     Search guidelines:
       - Use a specific pattern — avoid overly broad patterns like "." or "\\w+"
       - Use `glob` to restrict file types (e.g. glob="*.py", glob="*.{ts,tsx}")
-      - Use `path` to restrict to a subdirectory (e.g. path="src/")
+      - Use `search_dir` to restrict to a subdirectory (e.g. search_dir="src/")
       - `context=N` adds N lines before/after each match — output multiplies by ~(2N+1)×
       - If the pattern is too broad, you will receive [SCOPE_TOO_BROAD] with a file map
         explaining which files matched and how many; narrow the scope and retry
 
     Args:
         pattern: Regex pattern to search for.
-        path: Root directory for search. Narrow to subdirectory for efficiency.
-        glob: File glob pattern (e.g. "*.py", "*.{ts,js}", "*" for all files).
+        search_dir: Root directory for search. Narrow to subdirectory for efficiency.
+        glob: File glob pattern to filter files by name. Pass a specific filename (e.g. glob="session_store.py")
         context: Lines of surrounding context per match (0 = match line only).
     """
     import re
@@ -210,7 +210,7 @@ def grep_files(pattern: str, path: str = ".", glob: str = "*", context: int = 0)
     total_bytes_est = 0
     overflow = False
 
-    for file_path in sorted(Path(path).rglob(glob)):
+    for file_path in sorted(Path(search_dir).rglob(glob)):
         if not file_path.is_file():
             continue
         try:
@@ -236,7 +236,7 @@ def grep_files(pattern: str, path: str = ".", glob: str = "*", context: int = 0)
         else:
             file_est_bytes = int(avg_line_bytes * file_match_count)
 
-        rel_path = os.path.relpath(str(file_path), path).replace("\\", "/")
+        rel_path = os.path.relpath(str(file_path), search_dir).replace("\\", "/")
         file_hits.append({
             "rel_path": rel_path,
             "match_count": file_match_count,
@@ -282,7 +282,7 @@ def grep_files(pattern: str, path: str = ".", glob: str = "*", context: int = 0)
             "",
             "Narrow your search and retry:",
             "  • Use a more specific pattern",
-            "  • Restrict path to a subdirectory (e.g. path=\"src/\")",
+            "  • Restrict search_dir to a subdirectory (e.g. search_dir=\"src/\")",
             "  • Restrict file types (e.g. glob=\"*.py\")",
             "  • Or use read_file() to read a specific file directly",
         ])

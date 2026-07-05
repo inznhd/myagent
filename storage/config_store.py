@@ -13,6 +13,8 @@ class ModelConfig:
     provider: str = agent_config.model["provider"]
     name: str = agent_config.model["name"]
     base_url: str = agent_config.model["base_url"]
+    api_key_value: str = agent_config.model["api_key_value"]
+    name_of_env_apikey: str = agent_config.model["name_of_env_apikey"]
     max_tokens: int = agent_config.model["max_tokens"]
     temperature: float = agent_config.model["temperature"]
     streaming: bool = True
@@ -119,4 +121,15 @@ class ConfigStore:
             section, field_name = parts
             if section in NESTED_CONFIGS:
                 setattr(getattr(self._config, section), field_name, value)
+        self.save()
+
+    def update_safety(self, mode: str, whitelist: list[dict], blacklist: list[dict]):
+        """从 SafetyController 同步安全配置到 config.json。
+
+        由 persist_callback 触发，将运行时修改的 safety 状态写回磁盘。
+        """
+        self.get()
+        self._config.safety.mode = mode
+        self._config.safety.whitelist = whitelist
+        self._config.safety.blacklist = blacklist
         self.save()

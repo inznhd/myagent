@@ -20,7 +20,7 @@ from storage.session_store import SessionStore
 from tools.registry import ToolRegistry
 
 APP_NAME = "agent"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 app = typer.Typer(
     name=APP_NAME,
@@ -41,7 +41,7 @@ def _get_config_store(config_path: str) -> ConfigStore:
     return store
 
 
-def _build_engine(cfg: object, work_dir: str) -> AgentEngine:
+def _build_engine(cfg: object, work_dir: str, config_store: Optional[ConfigStore] = None) -> AgentEngine:
     """Create a fully initialized AgentEngine from config."""
     # Tool registry — register all tool modules
     registry = ToolRegistry()
@@ -60,10 +60,22 @@ def _build_engine(cfg: object, work_dir: str) -> AgentEngine:
         controller.whitelist_add(entry["tool"], entry["pattern"])
     for entry in cfg.safety.blacklist:
         controller.blacklist_add(entry["tool"], entry["pattern"])
-    # ── 硬编码黑名单：禁止 LLM 读取 sessions 目录中的对话历史文件 ──
-    _session_dir = cfg.workspace.sessions_dir  # default: "sessions"
-    for _tool in ["read_file", "file_summary", "grep_files"]:
-        controller.blacklist_add(_tool, _session_dir)
+    # sessions目录转移，不再做此要求
+    # # ── 硬编码黑名单：禁止 LLM 读取工作目录中 sessions 目录中的对话历史文件 ──
+    # _session_dir = cfg.workspace.sessions_dir  # default: "sessions"
+    # for _tool in ["read_file", "file_summary", "grep_files"]:
+    #     controller.blacklist_add(_tool, _session_dir)
+
+    # 注入持久化回调：黑白名单变更后自动同步到 config.json
+    if config_store is not None:
+        def _persist_safety():
+            config_store.update_safety(
+                mode=controller.mode.value,
+                whitelist=controller.whitelist_list(),
+                blacklist=controller.blacklist_list(),
+            )
+        controller.persist_callback = _persist_safety
+
     attach_confirm_ui(controller)
     attach_choice_ui(controller)
 
@@ -113,7 +125,7 @@ def repl(ctx: typer.Context):
     cfg = config_store.get()
     work_dir = os.path.abspath(cfg.workspace.work_dir)
 
-    engine = _build_engine(cfg, work_dir)
+    engine = _build_engine(cfg, work_dir, config_store=config_store)
     console = Console()
 
     # typer.echo(f"[AI] {APP_NAME} v{VERSION}")
@@ -138,6 +150,9 @@ def repl(ctx: typer.Context):
     def _save_and_exit():
         """Save session, print bill, then exit."""
         _run_async(engine.save_session())
+        # 退出前确保 safety 配置已落盘
+        if engine.safety_controller.persist_callback:
+            engine.safety_controller.persist_callback()
         console.print(engine.get_bill(), style="dim")
         sys.exit(0)
 

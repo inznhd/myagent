@@ -180,7 +180,7 @@ def handle_tools(engine: Any) -> str:
     if not tools:
         return "(no tools registered)"
 
-    table = Table("Name", "Safety", "Description")
+    table = Table()
     table.add_column("Name", style="cyan")
     table.add_column("Safety", style="yellow")
     table.add_column("Description")
@@ -209,7 +209,7 @@ def handle_help(engine: Any) -> str:
         ("/compact", "Manually compress conversation context"),
         ("/exit or Ctrl+C", "Exit the REPL"),
     ]
-    table = Table("Command", "Description")
+    table = Table()
     table.add_column("Command", style="cyan", no_wrap=True)
     table.add_column("Description")
     for cmd, desc in cmds:
